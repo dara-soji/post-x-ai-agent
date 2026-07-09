@@ -1,0 +1,493 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SocialPlatform {
+  X
+  LINKEDIN
+  INSTAGRAM
+  TIKTOK
+  THREADS
+  FACEBOOK
+}
+
+enum AIProviderMode {
+  MOCK
+  OPENAI_API_KEY
+  ANTHROPIC_API_KEY
+  OPENAI_CODEX_OAUTH
+}
+
+enum InputSourceType {
+  TEXT
+  LONG_NOTE
+  IMAGE
+  VIDEO
+  LINK
+  AUDIO
+  SCREENSHOT
+  RAW_CAPTION
+  TOPIC
+}
+
+enum InputStatus {
+  RAW
+  SUMMARISED
+  GENERATED
+  ARCHIVED
+}
+
+enum DraftStatus {
+  RAW_INPUT
+  AI_GENERATED
+  NEEDS_REVIEW
+  EDITED
+  APPROVED
+  SCHEDULED
+  POSTED
+  FAILED
+  CANCELLED
+}
+
+enum ScheduleStatus {
+  SCHEDULED
+  PAUSED
+  POSTING
+  POSTED
+  FAILED
+  CANCELLED
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum CompositionStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CompositionBlockSource {
+  AI
+  MANUAL
+}
+
+enum TrendRecommendation {
+  POST
+  DO_NOT_POST
+  NEEDS_EDIT
+}
+
+enum ToneOption {
+  PROFESSIONAL
+  WARM
+  BOLD
+  FUNNY
+  EDUCATIONAL
+  INSPIRATIONAL
+  DIRECT
+  STORY_DRIVEN
+  THOUGHT_LEADER
+  FAITH_BASED
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String?
+  email             String             @unique
+  emailVerified     DateTime?
+  image             String?
+  passwordHash      String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  accounts          Account[]
+  sessions          Session[]
+  brandProfile      BrandProfile?
+  socialAccounts    SocialAccount[]
+  contentInputs     ContentInput[]
+  mediaAssets       MediaAsset[]
+  draftPosts        DraftPost[]
+  scheduledPosts    ScheduledPost[]
+  postedPosts       PostedPost[]
+  campaigns         Campaign[]
+  compositions      ContentComposition[]
+  aiProviderConfigs AIProviderConfig[]
+  trendItems        TrendItem[]
+  agentRuns         AgentRun[]
+  qualityScores     PostQualityScore[]
+  jobLogs           JobLog[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model BrandProfile {
+  id                  String     @id @default(cuid())
+  userId              String     @unique
+  brandName           String     @default("PostPilot Creator")
+  bio                 String     @default("")
+  targetAudience      String     @default("")
+  mainNiche           String     @default("")
+  secondaryNiches     String[]   @default([])
+  tone                ToneOption @default(WARM)
+  contentPillars      String[]   @default([])
+  thingsToAvoid       String     @default("")
+  preferredPostLength String     @default("medium")
+  emojiPreference     String     @default("sparingly")
+  hashtagPreference   String     @default("sparingly")
+  postingFrequency    String     @default("5 posts per week")
+  autoPostingEnabled  Boolean    @default(false)
+  approvalRequired    Boolean    @default(true)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SocialAccount {
+  id                    String         @id @default(cuid())
+  userId                String
+  platform              SocialPlatform @default(X)
+  handle                String?
+  platformUserId        String?
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  tokenExpiresAt        DateTime?
+  scopes                String[]       @default([])
+  connectedAt           DateTime?
+  disconnectedAt        DateTime?
+  status                String         @default("disconnected")
+  metadata              Json?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+}
+
+model ContentInput {
+  id                  String          @id @default(cuid())
+  userId              String
+  title               String
+  description         String          @default("")
+  sourceType          InputSourceType @default(TEXT)
+  rawText             String          @default("")
+  linkUrl             String?
+  tags                String[]        @default([])
+  status              InputStatus     @default(RAW)
+  campaignId          String?
+  contentPillar       String?
+  aiExtractionSummary String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign            Campaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  mediaAssets         MediaAsset[]
+  drafts              DraftPost[]
+  agentRuns           AgentRun[]
+  compositions        ContentComposition[]
+}
+
+model MediaAsset {
+  id              String          @id @default(cuid())
+  userId          String
+  contentInputId  String?
+  draftPostId     String?
+  fileName        String
+  mimeType        String
+  sizeBytes       Int
+  storageKey      String
+  sourceType      InputSourceType
+  analysisStatus  String          @default("pending")
+  analysisSummary String?
+  createdAt       DateTime        @default(now())
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentInput    ContentInput?   @relation(fields: [contentInputId], references: [id], onDelete: SetNull)
+  draftPost       DraftPost?      @relation(fields: [draftPostId], references: [id], onDelete: SetNull)
+}
+
+model DraftPost {
+  id                  String             @id @default(cuid())
+  userId              String
+  contentInputId      String?
+  campaignId          String?
+  sourceBlockId       String?
+  platform            SocialPlatform     @default(X)
+  postType            String             @default("single")
+  body                String
+  tone                String?
+  suggestedAudience   String?
+  suggestedScheduleAt DateTime?
+  contentPillar       String?
+  characterCount      Int                @default(0)
+  confidenceScore     Float              @default(0)
+  reasoningSummary    String             @default("")
+  status              DraftStatus        @default(NEEDS_REVIEW)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentInput        ContentInput?      @relation(fields: [contentInputId], references: [id], onDelete: SetNull)
+  campaign            Campaign?          @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  sourceBlock         CompositionBlock?   @relation("BlockDrafts", fields: [sourceBlockId], references: [id], onDelete: SetNull)
+  currentForBlock     CompositionBlock?   @relation("CurrentBlockDraft")
+  campaignSlot        CampaignSlot?
+  threadParts         DraftThreadPart[]
+  mediaAssets         MediaAsset[]
+  scheduledPosts      ScheduledPost[]
+  postedPosts         PostedPost[]
+  qualityScores       PostQualityScore[]
+}
+
+model ScheduledPost {
+  id             String         @id @default(cuid())
+  userId         String
+  draftPostId    String
+  campaignSlotId String?        @unique
+  platform       SocialPlatform @default(X)
+  scheduledAt    DateTime
+  timezone       String         @default("UTC")
+  status         ScheduleStatus @default(SCHEDULED)
+  retryCount     Int            @default(0)
+  failureReason  String?
+  idempotencyKey String         @unique
+  xPostId        String?
+  postedUrl      String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draftPost      DraftPost      @relation(fields: [draftPostId], references: [id], onDelete: Cascade)
+  campaignSlot   CampaignSlot?  @relation(fields: [campaignSlotId], references: [id], onDelete: SetNull)
+  postedPost     PostedPost?
+  jobLogs        JobLog[]
+  threadParts     ThreadPublicationPart[]
+}
+
+model PostedPost {
+  id              String         @id @default(cuid())
+  userId          String
+  draftPostId     String
+  scheduledPostId String?        @unique
+  platform        SocialPlatform @default(X)
+  postId          String
+  postUrl         String
+  postedAt        DateTime       @default(now())
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draftPost       DraftPost      @relation(fields: [draftPostId], references: [id], onDelete: Cascade)
+  scheduledPost   ScheduledPost? @relation(fields: [scheduledPostId], references: [id], onDelete: SetNull)
+}
+
+model ContentComposition {
+  id                 String            @id @default(cuid())
+  userId             String
+  contentInputId     String
+  version            Int
+  requestedPostCount Int?
+  status             CompositionStatus @default(ACTIVE)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentInput       ContentInput      @relation(fields: [contentInputId], references: [id], onDelete: Cascade)
+  blocks             CompositionBlock[]
+
+  @@unique([contentInputId, version])
+  @@index([userId, updatedAt])
+}
+
+model CompositionBlock {
+  id             String                 @id @default(cuid())
+  compositionId  String
+  position       Int
+  body           String
+  characterCount Int
+  source         CompositionBlockSource @default(AI)
+  currentDraftId String?                @unique
+  archivedAt     DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  composition    ContentComposition     @relation(fields: [compositionId], references: [id], onDelete: Cascade)
+  currentDraft   DraftPost?             @relation("CurrentBlockDraft", fields: [currentDraftId], references: [id], onDelete: SetNull)
+  drafts         DraftPost[]            @relation("BlockDrafts")
+
+  @@index([compositionId, position])
+}
+
+model DraftThreadPart {
+  id             String    @id @default(cuid())
+  draftPostId    String
+  position       Int
+  body           String
+  characterCount Int
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  draftPost      DraftPost @relation(fields: [draftPostId], references: [id], onDelete: Cascade)
+
+  @@unique([draftPostId, position])
+}
+
+model ThreadPublicationPart {
+  id              String        @id @default(cuid())
+  scheduledPostId String
+  position        Int
+  body            String
+  xPostId         String
+  postedUrl       String
+  postedAt        DateTime      @default(now())
+  scheduledPost   ScheduledPost @relation(fields: [scheduledPostId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduledPostId, position])
+}
+
+model Campaign {
+  id              String         @id @default(cuid())
+  userId          String
+  name            String
+  purpose         String
+  startsOn        DateTime
+  endsOn          DateTime
+  postsPerWeek    Int
+  postingDays     Int[]
+  defaultPostTime String
+  timezone        String
+  status          CampaignStatus @default(DRAFT)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inputs          ContentInput[]
+  drafts          DraftPost[]
+  slots           CampaignSlot[]
+
+  @@index([userId, status])
+}
+
+model CampaignSlot {
+  id               String         @id @default(cuid())
+  campaignId       String
+  draftPostId      String?        @unique
+  plannedAt        DateTime
+  ideaTitle        String?
+  ideaDescription  String         @default("")
+  contentPillar    String?
+  postType         String         @default("single")
+  isManual         Boolean        @default(false)
+  needsReschedule  Boolean        @default(false)
+  rescheduleReason String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  campaign         Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  draftPost        DraftPost?     @relation(fields: [draftPostId], references: [id], onDelete: SetNull)
+  scheduledPost    ScheduledPost?
+
+  @@index([campaignId, plannedAt])
+}
+
+model AIProviderConfig {
+  id              String         @id @default(cuid())
+  userId          String
+  providerMode    AIProviderMode
+  label           String
+  encryptedApiKey String?
+  model           String?
+  isDefault       Boolean        @default(false)
+  status          String         @default("not_configured")
+  lastTestedAt    DateTime?
+  lastError       String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, providerMode])
+}
+
+model TrendItem {
+  id             String              @id @default(cuid())
+  userId         String
+  name           String
+  source         String              @default("manual")
+  description    String              @default("")
+  relevanceScore Float               @default(0)
+  suggestedAngle String?
+  riskWarning    String?
+  recommendation TrendRecommendation @default(NEEDS_EDIT)
+  createdAt      DateTime            @default(now())
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AgentRun {
+  id             String         @id @default(cuid())
+  userId         String
+  contentInputId String?
+  providerMode   AIProviderMode
+  action         String
+  status         String         @default("started")
+  input          Json?
+  output         Json?
+  error          String?
+  createdAt      DateTime       @default(now())
+  completedAt    DateTime?
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentInput   ContentInput?  @relation(fields: [contentInputId], references: [id], onDelete: SetNull)
+}
+
+model PostQualityScore {
+  id          String    @id @default(cuid())
+  userId      String
+  draftPostId String
+  score       Int
+  summary     String
+  suggestions String[]  @default([])
+  risks       String[]  @default([])
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draftPost   DraftPost @relation(fields: [draftPostId], references: [id], onDelete: Cascade)
+}
+
+model JobLog {
+  id              String         @id @default(cuid())
+  userId          String?
+  scheduledPostId String?
+  level           String         @default("info")
+  message         String
+  metadata        Json?
+  createdAt       DateTime       @default(now())
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  scheduledPost   ScheduledPost? @relation(fields: [scheduledPostId], references: [id], onDelete: SetNull)
+}
