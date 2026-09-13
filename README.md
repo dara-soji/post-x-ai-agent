@@ -16,23 +16,6 @@ The codebase is intentionally modular so LinkedIn, Instagram, TikTok, Threads, a
 - OpenAI, Anthropic/Claude, mock, and experimental Codex OAuth AI provider modes
 - X OAuth 2.0 Authorization Code + PKCE and X API v2 posting adapter
 
-## Official Docs Checked
-
-- X: [Create or Edit Post](https://docs.x.com/x-api/posts/create-post), [Manage Posts quickstart](https://docs.x.com/x-api/posts/manage-tweets/quickstart), [OAuth mapping](https://docs.x.com/fundamentals/authentication/guides/v2-authentication-mapping), [Media upload](https://docs.x.com/x-api/media/upload-media), [Chunked media upload](https://docs.x.com/x-api/media/quickstart/media-upload-chunked), [Rate limits](https://docs.x.com/x-api/fundamentals/rate-limits), [Ads scheduled tweets](https://docs.x.com/x-ads-api/creatives)
-- OpenAI: [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Models](https://developers.openai.com/api/docs/models), [Codex authentication](https://developers.openai.com/codex/auth)
-- Anthropic: [Messages API](https://docs.anthropic.com/en/api/messages), [Claude docs](https://docs.anthropic.com/)
-- BullMQ: [Delayed jobs](https://docs.bullmq.io/guide/jobs/delayed), [Retries](https://docs.bullmq.io/guide/retrying-failing-jobs), [Job schedulers](https://docs.bullmq.io/guide/jobs/repeatable)
-- Security and framework: [Next.js environment variables](https://nextjs.org/docs/app/guides/environment-variables), [Next.js data security](https://nextjs.org/docs/app/guides/data-security), [Auth.js session strategies](https://authjs.dev/concepts/session-strategies), [OWASP Secrets Management](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html), [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
-
-## Important Product Decisions
-
-- X scheduling is app-side. Normal X API v2 post creation uses `POST /2/tweets`; the public self-serve endpoint does not expose a general `scheduled_at` field. X scheduled tweet functionality is documented in the Ads API area, so PostPilot X stores schedules in PostgreSQL and BullMQ publishes when due.
-- Text posting is implemented. Image upload has a clean adapter path and API method, but production media support depends on account tier and verified credentials. Video upload is documented and intentionally disabled until the account's upload flow is verified.
-- OpenAI uses the Responses API and JSON schema structured outputs, defaulting to `gpt-5.5` unless `OPENAI_MODEL` is set.
-- Anthropic uses the Messages API, defaulting to `claude-opus-4-8` unless `ANTHROPIC_MODEL` is set.
-- Codex / ChatGPT OAuth is an experimental provider shell only. It does not call browser cookies, scraped ChatGPT tokens, private endpoints, or undocumented APIs.
-- Auth uses Credentials + JWT sessions for this local MVP because Auth.js Credentials flows require JWT session strategy. App data is still user-scoped in PostgreSQL, and Auth.js database models are present for future OAuth providers.
-
 ## Prerequisites
 
 - Node.js 22+
